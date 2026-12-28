@@ -1,0 +1,675 @@
+NOTE: PROCEDURE PRINTTO used (Total process time):
+      real time           0.02 秒
+      cpu time            0.01 秒
+      
+
+3    %include;
+ERROR: Incorrect %INCLUDE statement will not be executed. There is a syntax error.
+4    
+5    /*******************************************************************************
+6    * Program Name : 05_tlfs_Table_14.1.1.sas
+7    * Purpose      : TLFs_Summary of Demographics (ITT Population):
+8                                Comparisons of baseline characteristics by treatment group
+9    * Author       : Chun-Ju (Ruby) Yang
+10   * Date         : 2026-12-28
+11   * Input        :  ADSL (AGE, AGEGR1, SEX, RACE)
+12   * Output       : Table_14.1.1.rtf
+13   *******************************************************************************/
+14   
+15   libname ADAM "C:\Users\楊淳茹\OneDrive\桌面\Resume\Linkedin 專案\CDISC\ADaM";
+NOTE: Libref ADAM was successfully assigned as follows: 
+      Engine:        V9 
+      Physical Name: C:\Users\楊淳茹\OneDrive\桌面\Resume\Linkedin 專案\CDISC\ADaM
+16   libname TLF "C:\Users\楊淳茹\OneDrive\桌面\Resume\Linkedin 專案\CDISC\TLF";
+NOTE: Libref TLF was successfully assigned as follows: 
+      Engine:        V9 
+      Physical Name: C:\Users\楊淳茹\OneDrive\桌面\Resume\Linkedin 專案\CDISC\TLF
+17   
+18       proc freq data=adam.adsl noprint;
+19       tables SEX*TRT01PN / cmh outpct;
+20       output out = pvalue cmh;
+21       run;
+
+NOTE: There were 60 observations read from the data set ADAM.ADSL.
+NOTE: The data set WORK.PVALUE has 1 observations and 10 variables.
+NOTE: PROCEDURE FREQ used (Total process time):
+      real time           0.05 秒
+      cpu time            0.01 秒
+      
+
+22   
+23   %let data=adam.adsl;
+24   %let class=TRT01PN;
+25   %let list=AGEGR1 SEX RACE;
+26   %Macro freq;
+27   data base;
+28   length variable $50 class_th $20 class_type $50 number $20 pct $20 pvalue $20;
+29   if 0;
+30   run;
+31   
+32   %let count_list = %sysfunc(countw(&list.));
+33   
+34   %do i=1 %to &count_list.;
+35       %let x=%scan(&list., &i.);
+36   
+37       proc freq data=&data noprint;
+38       where ITTFL="Y";
+39       tables &x /  out=a0_&x;
+40       run;
+41   
+42       proc freq data=&data noprint;
+43       tables &x*&class / cmh outpct out=a1_&x;
+44       run;
+45   
+46       data a0;
+47       length variable $50;
+48       set a0_&x;
+49       variable="&x";
+50       class_th="All";
+51       class_type=cats(&x);
+52       number=put(count, 8.0);
+53       pct=put(percent, 8.2);
+54       drop &x count percent;
+55       run;
+56   
+57       data a1;
+58       length variable $50;
+59       set a1_&x;
+60       variable = "&x";
+61       if &class=. then delete;
+62       class_th=cats(&class);
+63       class_type=cats(&x);
+64       number=put(count, 8.0);
+65       pct=put(PCT_COL, 8.2);
+66       drop &x count PCT_COL PERCENT PCT_ROW &class;
+67       run;
+68   
+69       data a0_1;
+70       length variable $50;
+71       set a0 a1;
+72       run;
+73   
+74       proc freq data=&data noprint;
+75       tables &x*&class / cmh outpct;
+76       output out = a2_&x._pvalue cmh;
+77       run;
+78   
+79       data a2_pvalue;
+80       length variable $50;
+81       set a2_&x._pvalue(keep= n P_CMHGA);
+82       variable="&x";
+83       class_th="All";
+84       class_type="All";
+85       number=put(n, 8.0);
+86       drop &x n;
+87       run;
+88   
+89       data a3;
+90       retain variable class_th class_type number pct P_CMHGA;
+91       set a0_1 a2_pvalue;
+92       run;
+93   
+94       proc sort data=a3;
+95       by class_th class_type;
+96       run;
+97   
+98       data table1_&x;
+99       length pvalue $20;
+100      set a3;
+101      if class_th="All" and class_type="All" then pct_std="100";
+102      if missing(P_CMHGA) then pvalue="";
+103      else if P_CMHGA<0.0001 then pvalue="<.0001";
+104      else do;
+105          pvalue = strip(put(P_CMHGA, 6.4));
+106          if substr(pvalue, 1, 1) = "." then pvalue = cats("0", pvalue);
+107      end;
+108      drop P_CMHGA;
+109      run;
+110  
+111      proc append base=base data=table1_&x force;
+112      run;
+113  
+114  %end;
+115  
+116  data table1_freq;
+117  set base;
+118  run;
+119  
+120  proc datasets lib=work nolist;
+121  delete base a:;
+122  quit;
+123  
+124  %mend;
+125  %freq;
+
+NOTE: Variable variable is uninitialized.
+NOTE: Variable class_th is uninitialized.
+NOTE: Variable class_type is uninitialized.
+NOTE: Variable number is uninitialized.
+NOTE: Variable pct is uninitialized.
+NOTE: Variable pvalue is uninitialized.
+NOTE: The data set WORK.BASE has 0 observations and 6 variables.
+NOTE: DATA 陳述式 used (Total process time):
+      real time           0.01 秒
+      cpu time            0.01 秒
+      
+
+
+NOTE: There were 60 observations read from the data set ADAM.ADSL.
+      WHERE ITTFL='Y';
+NOTE: The data set WORK.A0_AGEGR1 has 2 observations and 3 variables.
+NOTE: PROCEDURE FREQ used (Total process time):
+      real time           0.03 秒
+      cpu time            0.00 秒
+      
+
+
+NOTE: There were 60 observations read from the data set ADAM.ADSL.
+NOTE: The data set WORK.A1_AGEGR1 has 4 observations and 6 variables.
+NOTE: PROCEDURE FREQ used (Total process time):
+      real time           0.03 秒
+      cpu time            0.01 秒
+      
+
+
+NOTE: There were 2 observations read from the data set WORK.A0_AGEGR1.
+NOTE: The data set WORK.A0 has 2 observations and 5 variables.
+NOTE: DATA 陳述式 used (Total process time):
+      real time           0.01 秒
+      cpu time            0.00 秒
+      
+
+
+NOTE: There were 4 observations read from the data set WORK.A1_AGEGR1.
+NOTE: The data set WORK.A1 has 4 observations and 5 variables.
+NOTE: DATA 陳述式 used (Total process time):
+      real time           0.01 秒
+      cpu time            0.00 秒
+      
+
+
+WARNING: Multiple lengths were specified for the variable class_th by input data set(s). This can 
+         cause truncation of data.
+NOTE: There were 2 observations read from the data set WORK.A0.
+NOTE: There were 4 observations read from the data set WORK.A1.
+NOTE: The data set WORK.A0_1 has 6 observations and 5 variables.
+NOTE: DATA 陳述式 used (Total process time):
+      real time           0.01 秒
+      cpu time            0.01 秒
+      
+
+
+NOTE: There were 60 observations read from the data set ADAM.ADSL.
+NOTE: The data set WORK.A2_AGEGR1_PVALUE has 1 observations and 28 variables.
+NOTE: PROCEDURE FREQ used (Total process time):
+      real time           0.05 秒
+      cpu time            0.00 秒
+      
+
+
+WARNING: The variable AGEGR1 in the DROP, KEEP, or RENAME list has never been referenced.
+NOTE: There were 1 observations read from the data set WORK.A2_AGEGR1_PVALUE.
+NOTE: The data set WORK.A2_PVALUE has 1 observations and 5 variables.
+NOTE: DATA 陳述式 used (Total process time):
+      real time           0.00 秒
+      cpu time            0.00 秒
+      
+
+
+NOTE: There were 6 observations read from the data set WORK.A0_1.
+NOTE: There were 1 observations read from the data set WORK.A2_PVALUE.
+NOTE: The data set WORK.A3 has 7 observations and 6 variables.
+NOTE: DATA 陳述式 used (Total process time):
+      real time           0.00 秒
+      cpu time            0.01 秒
+      
+
+
+NOTE: There were 7 observations read from the data set WORK.A3.
+NOTE: The data set WORK.A3 has 7 observations and 6 variables.
+NOTE: PROCEDURE SORT used (Total process time):
+      real time           0.00 秒
+      cpu time            0.00 秒
+      
+
+
+NOTE: There were 7 observations read from the data set WORK.A3.
+NOTE: The data set WORK.TABLE1_AGEGR1 has 7 observations and 7 variables.
+NOTE: DATA 陳述式 used (Total process time):
+      real time           0.01 秒
+      cpu time            0.00 秒
+      
+
+NOTE: Writing HTML Body file: sashtml.htm
+
+NOTE: Appending WORK.TABLE1_AGEGR1 to WORK.BASE.
+WARNING: Variable pct_std was not found on BASE file. The variable will not be added to the BASE 
+         file.
+WARNING: Variable class_th has different lengths on BASE and DATA files (BASE 20 DATA 3).
+WARNING: Variable class_type has different lengths on BASE and DATA files (BASE 50 DATA 200).
+WARNING: Variable number has different lengths on BASE and DATA files (BASE 20 DATA 8).
+WARNING: Variable pct has different lengths on BASE and DATA files (BASE 20 DATA 8).
+NOTE: FORCE is specified, so dropping/truncating will occur.
+NOTE: There were 7 observations read from the data set WORK.TABLE1_AGEGR1.
+NOTE: 7 observations added.
+NOTE: The data set WORK.BASE has 7 observations and 6 variables.
+NOTE: PROCEDURE APPEND used (Total process time):
+      real time           0.84 秒
+      cpu time            0.51 秒
+      
+
+
+NOTE: There were 60 observations read from the data set ADAM.ADSL.
+      WHERE ITTFL='Y';
+NOTE: The data set WORK.A0_SEX has 3 observations and 3 variables.
+NOTE: PROCEDURE FREQ used (Total process time):
+      real time           0.02 秒
+      cpu time            0.00 秒
+      
+
+
+NOTE: There were 60 observations read from the data set ADAM.ADSL.
+NOTE: The data set WORK.A1_SEX has 5 observations and 6 variables.
+NOTE: PROCEDURE FREQ used (Total process time):
+      real time           0.04 秒
+      cpu time            0.01 秒
+      
+
+
+NOTE: There were 3 observations read from the data set WORK.A0_SEX.
+NOTE: The data set WORK.A0 has 3 observations and 5 variables.
+NOTE: DATA 陳述式 used (Total process time):
+      real time           0.00 秒
+      cpu time            0.00 秒
+      
+
+
+NOTE: There were 5 observations read from the data set WORK.A1_SEX.
+NOTE: The data set WORK.A1 has 5 observations and 5 variables.
+NOTE: DATA 陳述式 used (Total process time):
+      real time           0.00 秒
+      cpu time            0.00 秒
+      
+
+
+WARNING: Multiple lengths were specified for the variable class_th by input data set(s). This can 
+         cause truncation of data.
+NOTE: There were 3 observations read from the data set WORK.A0.
+NOTE: There were 5 observations read from the data set WORK.A1.
+NOTE: The data set WORK.A0_1 has 8 observations and 5 variables.
+NOTE: DATA 陳述式 used (Total process time):
+      real time           0.00 秒
+      cpu time            0.00 秒
+      
+
+
+NOTE: There were 60 observations read from the data set ADAM.ADSL.
+NOTE: The data set WORK.A2_SEX_PVALUE has 1 observations and 10 variables.
+NOTE: PROCEDURE FREQ used (Total process time):
+      real time           0.06 秒
+      cpu time            0.01 秒
+      
+
+
+WARNING: The variable SEX in the DROP, KEEP, or RENAME list has never been referenced.
+NOTE: There were 1 observations read from the data set WORK.A2_SEX_PVALUE.
+NOTE: The data set WORK.A2_PVALUE has 1 observations and 5 variables.
+NOTE: DATA 陳述式 used (Total process time):
+      real time           0.01 秒
+      cpu time            0.00 秒
+      
+
+
+NOTE: There were 8 observations read from the data set WORK.A0_1.
+NOTE: There were 1 observations read from the data set WORK.A2_PVALUE.
+NOTE: The data set WORK.A3 has 9 observations and 6 variables.
+NOTE: DATA 陳述式 used (Total process time):
+      real time           0.00 秒
+      cpu time            0.00 秒
+      
+
+
+NOTE: There were 9 observations read from the data set WORK.A3.
+NOTE: The data set WORK.A3 has 9 observations and 6 variables.
+NOTE: PROCEDURE SORT used (Total process time):
+      real time           0.00 秒
+      cpu time            0.01 秒
+      
+
+
+NOTE: There were 9 observations read from the data set WORK.A3.
+NOTE: The data set WORK.TABLE1_SEX has 9 observations and 7 variables.
+NOTE: DATA 陳述式 used (Total process time):
+      real time           0.00 秒
+      cpu time            0.00 秒
+      
+
+
+NOTE: Appending WORK.TABLE1_SEX to WORK.BASE.
+WARNING: Variable pct_std was not found on BASE file. The variable will not be added to the BASE 
+         file.
+WARNING: Variable class_th has different lengths on BASE and DATA files (BASE 20 DATA 3).
+WARNING: Variable class_type has different lengths on BASE and DATA files (BASE 50 DATA 200).
+WARNING: Variable number has different lengths on BASE and DATA files (BASE 20 DATA 8).
+WARNING: Variable pct has different lengths on BASE and DATA files (BASE 20 DATA 8).
+NOTE: FORCE is specified, so dropping/truncating will occur.
+NOTE: There were 9 observations read from the data set WORK.TABLE1_SEX.
+NOTE: 9 observations added.
+NOTE: The data set WORK.BASE has 16 observations and 6 variables.
+NOTE: PROCEDURE APPEND used (Total process time):
+      real time           0.00 秒
+      cpu time            0.00 秒
+      
+
+
+NOTE: There were 60 observations read from the data set ADAM.ADSL.
+      WHERE ITTFL='Y';
+NOTE: The data set WORK.A0_RACE has 3 observations and 3 variables.
+NOTE: PROCEDURE FREQ used (Total process time):
+      real time           0.02 秒
+      cpu time            0.00 秒
+      
+
+
+NOTE: There were 60 observations read from the data set ADAM.ADSL.
+NOTE: The data set WORK.A1_RACE has 6 observations and 6 variables.
+NOTE: PROCEDURE FREQ used (Total process time):
+      real time           0.03 秒
+      cpu time            0.00 秒
+      
+
+
+NOTE: There were 3 observations read from the data set WORK.A0_RACE.
+NOTE: The data set WORK.A0 has 3 observations and 5 variables.
+NOTE: DATA 陳述式 used (Total process time):
+      real time           0.00 秒
+      cpu time            0.01 秒
+      
+
+
+NOTE: There were 6 observations read from the data set WORK.A1_RACE.
+NOTE: The data set WORK.A1 has 6 observations and 5 variables.
+NOTE: DATA 陳述式 used (Total process time):
+      real time           0.01 秒
+      cpu time            0.01 秒
+      
+
+
+WARNING: Multiple lengths were specified for the variable class_th by input data set(s). This can 
+         cause truncation of data.
+NOTE: There were 3 observations read from the data set WORK.A0.
+NOTE: There were 6 observations read from the data set WORK.A1.
+NOTE: The data set WORK.A0_1 has 9 observations and 5 variables.
+NOTE: DATA 陳述式 used (Total process time):
+      real time           0.04 秒
+      cpu time            0.01 秒
+      
+
+
+NOTE: There were 60 observations read from the data set ADAM.ADSL.
+NOTE: The data set WORK.A2_RACE_PVALUE has 1 observations and 10 variables.
+NOTE: PROCEDURE FREQ used (Total process time):
+      real time           0.05 秒
+      cpu time            0.01 秒
+      
+
+
+WARNING: The variable RACE in the DROP, KEEP, or RENAME list has never been referenced.
+NOTE: There were 1 observations read from the data set WORK.A2_RACE_PVALUE.
+NOTE: The data set WORK.A2_PVALUE has 1 observations and 5 variables.
+NOTE: DATA 陳述式 used (Total process time):
+      real time           0.00 秒
+      cpu time            0.00 秒
+      
+
+
+NOTE: There were 9 observations read from the data set WORK.A0_1.
+NOTE: There were 1 observations read from the data set WORK.A2_PVALUE.
+NOTE: The data set WORK.A3 has 10 observations and 6 variables.
+NOTE: DATA 陳述式 used (Total process time):
+      real time           0.02 秒
+      cpu time            0.01 秒
+      
+
+
+NOTE: There were 10 observations read from the data set WORK.A3.
+NOTE: The data set WORK.A3 has 10 observations and 6 variables.
+NOTE: PROCEDURE SORT used (Total process time):
+      real time           0.01 秒
+      cpu time            0.00 秒
+      
+
+
+NOTE: There were 10 observations read from the data set WORK.A3.
+NOTE: The data set WORK.TABLE1_RACE has 10 observations and 7 variables.
+NOTE: DATA 陳述式 used (Total process time):
+      real time           0.01 秒
+      cpu time            0.01 秒
+      
+
+
+NOTE: Appending WORK.TABLE1_RACE to WORK.BASE.
+WARNING: Variable pct_std was not found on BASE file. The variable will not be added to the BASE 
+         file.
+WARNING: Variable class_th has different lengths on BASE and DATA files (BASE 20 DATA 3).
+WARNING: Variable class_type has different lengths on BASE and DATA files (BASE 50 DATA 200).
+WARNING: Variable number has different lengths on BASE and DATA files (BASE 20 DATA 8).
+WARNING: Variable pct has different lengths on BASE and DATA files (BASE 20 DATA 8).
+NOTE: FORCE is specified, so dropping/truncating will occur.
+NOTE: There were 10 observations read from the data set WORK.TABLE1_RACE.
+NOTE: 10 observations added.
+NOTE: The data set WORK.BASE has 26 observations and 6 variables.
+NOTE: PROCEDURE APPEND used (Total process time):
+      real time           0.00 秒
+      cpu time            0.01 秒
+      
+
+
+NOTE: There were 26 observations read from the data set WORK.BASE.
+NOTE: The data set WORK.TABLE1_FREQ has 26 observations and 6 variables.
+NOTE: DATA 陳述式 used (Total process time):
+      real time           0.01 秒
+      cpu time            0.00 秒
+      
+
+
+NOTE: Deleting WORK.BASE (memtype=DATA).
+NOTE: Deleting WORK.A0 (memtype=DATA).
+NOTE: Deleting WORK.A0_1 (memtype=DATA).
+NOTE: Deleting WORK.A0_AGEGR1 (memtype=DATA).
+NOTE: Deleting WORK.A0_RACE (memtype=DATA).
+NOTE: Deleting WORK.A0_SEX (memtype=DATA).
+NOTE: Deleting WORK.A1 (memtype=DATA).
+NOTE: Deleting WORK.A1_AGEGR1 (memtype=DATA).
+NOTE: Deleting WORK.A1_RACE (memtype=DATA).
+NOTE: Deleting WORK.A1_SEX (memtype=DATA).
+NOTE: Deleting WORK.A2_AGEGR1_PVALUE (memtype=DATA).
+NOTE: Deleting WORK.A2_PVALUE (memtype=DATA).
+NOTE: Deleting WORK.A2_RACE_PVALUE (memtype=DATA).
+NOTE: Deleting WORK.A2_SEX_PVALUE (memtype=DATA).
+NOTE: Deleting WORK.A3 (memtype=DATA).
+NOTE: PROCEDURE DATASETS used (Total process time):
+      real time           0.01 秒
+      cpu time            0.01 秒
+      
+
+126  
+127  
+128  /*排版*/
+129  proc sql noprint;
+130  create table p_ref as
+131  select distinct variable, pvalue as p_all
+132  from table1_freq
+133  where not missing(pvalue)  and class_th = "All" and class_type = "All";
+NOTE: Table WORK.P_REF created, with 3 rows and 2 columns.
+
+134  quit;
+NOTE: PROCEDURE SQL used (Total process time):
+      real time           0.01 秒
+      cpu time            0.01 秒
+      
+
+135  
+136  proc sql;
+137  create table table1_p as
+138  select a.*, coalesce(b.p_all, a.pvalue) as pvalue_all
+139  from table1_freq as a left join p_ref as b on a.variable = b.variable;
+NOTE: Table WORK.TABLE1_P created, with 26 rows and 7 columns.
+
+140  quit;
+NOTE: PROCEDURE SQL used (Total process time):
+      real time           0.01 秒
+      cpu time            0.01 秒
+      
+
+141  
+142  
+143  data table1_formatted;
+144  set table1_p;
+145  length label $50 val $40;
+146  if variable="AGEGR1" and class_type="All"  then do; ord = 1; label = "Age Group, n (%)"; val =
+146! strip(number); output; end;
+147  else if variable="AGEGR1" and class_type="<55 Years" then do; ord = 2; label = "^{unicode
+147! 00A0}<55 Years"; val =  cat(strip(number), " (", strip(pct), ")"); output; end;
+148  else if variable="AGEGR1" and class_type=">=55 Years"  then do; ord = 3; label = "^{unicode
+148! 00A0}>=55 Years"; val = cat(strip(number), " (", strip(pct), ")"); output; end;
+149  else if variable="SEX" and class_type="All"  then do; ord = 4; label = "Sex, n (%)"; val =
+149! strip(number); output; end;
+150  else if variable="SEX" and class_type="M" then do; ord = 5; label = "^{unicode 00A0}Male"; val =
+150!  cat(strip(number), " (", strip(pct), ")"); output; end;
+151  else if variable="SEX" and class_type="F" then do; ord = 6; label = "^{unicode 00A0}Female"; val
+151!  = cat(strip(number), " (", strip(pct), ")"); output; end;
+152  else if variable="SEX" and class_type="U" then do; ord = 7; label = "^{unicode 00A0}Unknown";
+152! val = cat(strip(number), " (", strip(pct), ")"); output; end;
+153  else if variable="RACE" and class_type="All"  then do; ord = 8; label = "Race, n (%)"; val =
+153! strip(number); output; end;
+154  else if variable="RACE" and class_type="White" then do; ord = 9; label = "^{unicode 00A0}White";
+154!  val = cat(strip(number), " (", strip(pct), ")"); output; end;
+155  else if variable="RACE" and class_type="Black or African American" then do; ord = 10; label =
+155! "^{unicode 00A0}Black or African American"; val = cat(strip(number), " (", strip(pct), ")");
+155! output; end;
+156  else if variable="RACE" and class_type="Asian" then do; ord = 11; label = "^{unicode 00A0}Asian"
+156! ; val = cat(strip(number), " (", strip(pct), ")"); output; end;
+157  if missing(ord) then delete;
+158  drop number_mean pct_std class_type;
+159  run;
+
+WARNING: The variable number_mean in the DROP, KEEP, or RENAME list has never been referenced.
+WARNING: The variable pct_std in the DROP, KEEP, or RENAME list has never been referenced.
+NOTE: There were 26 observations read from the data set WORK.TABLE1_P.
+NOTE: The data set WORK.TABLE1_FORMATTED has 26 observations and 9 variables.
+NOTE: DATA 陳述式 used (Total process time):
+      real time           0.03 秒
+      cpu time            0.00 秒
+      
+
+160  
+161  proc sort data=table1_formatted out=table1_formatted_1;
+162  by ord label class_th;run;
+
+NOTE: There were 26 observations read from the data set WORK.TABLE1_FORMATTED.
+NOTE: The data set WORK.TABLE1_FORMATTED_1 has 26 observations and 9 variables.
+NOTE: PROCEDURE SORT used (Total process time):
+      real time           0.02 秒
+      cpu time            0.01 秒
+      
+
+163  
+164  proc transpose data=table1_formatted_1 out=table1_transposed (drop=_NAME_) prefix=trt_;
+165      by ord label;
+166      id class_th;
+167      var val;
+168  run;
+
+NOTE: There were 26 observations read from the data set WORK.TABLE1_FORMATTED_1.
+NOTE: The data set WORK.TABLE1_TRANSPOSED has 11 observations and 5 variables.
+NOTE: PROCEDURE TRANSPOSE used (Total process time):
+      real time           0.02 秒
+      cpu time            0.00 秒
+      
+
+169  
+170  proc sql;
+171  create table table1_trans1 as
+172  select a.*, b.pvalue_all from table1_transposed as a left join (select distinct ord, pvalue_all
+172! from table1_formatted_1) as b
+173  on a.ord=b.ord and index(a.label, "^{unicode 00A0}")=0;
+NOTE: Table WORK.TABLE1_TRANS1 created, with 11 rows and 6 columns.
+
+174  quit;
+NOTE: PROCEDURE SQL used (Total process time):
+      real time           0.05 秒
+      cpu time            0.00 秒
+      
+
+175  
+176  data tlf.table1;
+177  set work.table1_trans1;run;
+
+NOTE: There were 11 observations read from the data set WORK.TABLE1_TRANS1.
+NOTE: The data set TLF.TABLE1 has 11 observations and 6 variables.
+NOTE: DATA 陳述式 used (Total process time):
+      real time           0.00 秒
+      cpu time            0.01 秒
+      
+
+178  
+179  /*匯出到word*/
+180  proc freq data=adam.adsl;
+181  table TRT01PN TRT01P;
+182  run;
+
+NOTE: There were 60 observations read from the data set ADAM.ADSL.
+NOTE: PROCEDURE FREQ used (Total process time):
+      real time           0.05 秒
+      cpu time            0.01 秒
+      
+
+183  
+184  TITLE;
+185  FOOTNOTE;
+186  
+187  options nodate nonumber missing=' ' orientation=portrait;
+188  ods escapechar='^';
+189  ods rtf file="C:\Users\楊淳茹\OneDrive\桌面\Resume\Linkedin 專案\CDISC\TLF\Table_14.1.1.rtf"
+189! style=Journal;
+NOTE: Writing RTF Body file: C:\Users\楊淳茹\OneDrive\桌面\Resume\Linkedin 
+      專案\CDISC\TLF\Table_14.1.1.rtf
+190  
+191  ods text='^S={font_face="Times New Roman" font_size=11pt fontweight=bold}Table 1. Summary of
+191! Demographics (ITT Population).';
+192  ods text=' ';
+193  
+194  proc report data=tlf.table1 headskip split='|'
+195  style(report)={width=100% cellpadding=2pt cellspacing=0pt rules=groups frame=hsides}
+196  style(header)={font_face="Times New Roman" font_size=9pt fontweight=bold}
+197  style(column)={font_face="Times New Roman" font_size=8.5pt};
+198  column ord label trt_all trt_0 trt_1 pvalue_all;
+199  define ord  / order noprint;
+200  define label / "Parameter / Category" style(column)={just=left   cellwidth=2.5in};
+201  define trt_all / "All|n = 60" style(column)={just=center cellwidth=1.1in};
+202  define trt_0 / " Placebo|n = 29" style(column)={just=center cellwidth=1.1in};
+203  define trt_1 / "Analgezia HCL 30 mg|n = 31" style(column)={just=center cellwidth=1.1in};
+204  define pvalue_all / "|P-value" style(column)={just=center cellwidth=0.9in};
+205  run;
+
+NOTE: There were 11 observations read from the data set TLF.TABLE1.
+NOTE: PROCEDURE REPORT used (Total process time):
+      real time           0.80 秒
+      cpu time            0.50 秒
+      
+
+206  
+207  ods text=' ';
+208  ods text='^S={font_face="Times New Roman" font_size=8pt}Population: Intent-to-Treat (ITT)
+208! population (ITTFL = "Y").';
+209  ods text='^S={font_face="Times New Roman" font_size=8pt}Cochran-Mantel-Haenszel (CMH) general
+209! association test.';
+210  
+211  /*關閉 ODS RTF 輸出 */
+212  ods rtf close;
+213  
+214  ;
+215  proc printto log=unclear;
+216  run;
+
