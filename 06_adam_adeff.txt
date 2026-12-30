@@ -1,0 +1,271 @@
+NOTE: PROCEDURE PRINTTO used (Total process time):
+      real time           0.00 秒
+      cpu time            0.00 秒
+      
+
+3478  %include;
+ERROR: Incorrect %INCLUDE statement will not be executed. There is a syntax error.
+3479  
+3480  /*******************************************************************************
+3481  * Program Name : 06_adam_adeff.sas
+3482  * Purpose      : ADEEF
+3483  * Author       : Chun-Ju (Ruby) Yang
+3484  * Date         : 2026-12-30
+3485  * Input        : ADaM.ADSL, SDTM.XP
+3486  * Output       : ADaM.ADEFF
+3487  *******************************************************************************/
+3488  
+3489  libname SDTM "C:\Users\楊淳茹\OneDrive\桌面\Resume\Linkedin 專案\CDISC\SDTM";
+NOTE: Libref SDTM was successfully assigned as follows: 
+      Engine:        V9 
+      Physical Name: C:\Users\楊淳茹\OneDrive\桌面\Resume\Linkedin 專案\CDISC\SDTM
+3490  libname ADAM "C:\Users\楊淳茹\OneDrive\桌面\Resume\Linkedin 專案\CDISC\ADaM";
+NOTE: Libref ADAM was successfully assigned as follows: 
+      Engine:        V9 
+      Physical Name: C:\Users\楊淳茹\OneDrive\桌面\Resume\Linkedin 專案\CDISC\ADaM
+3491  
+3492  
+3493  %let file=C:\Users\楊淳茹\OneDrive\桌面\Resume\Linkedin 專案\CDISC\ADAM_variables.xlsx;
+3494  %let sheet=VARIABLE_METADATA;
+3495  %let datatype=xlsx;
+3496  
+3497  
+3498  /*ADAM: empty dataset*/
+3499  %macro make_empty_dataset(dataset);
+3500  
+3501      proc import datafile="&file" out=_temp dbms=&datatype replace;
+3502      sheet="&sheet";
+3503      run;
+3504  
+3505      proc sort data=_temp;
+3506      where domain = "&dataset";
+3507      by varnum;
+3508      run;
+3509  
+3510      %global &dataset.allvariables;/*list of variables*/
+3511      data _null_;
+3512      set _temp nobs=nobs end=eof;/*nobs: number of variables; eof: last row -> eof=1*/
+3513  
+3514       if _n_=1 then
+3515          call symput("vars", compress(put(nobs,3.)));
+3516          call symputx('var'    || compress(put(_n_, 3.)), variable);
+3517          call symputx('label'  || compress(put(_n_, 3.)), label);
+3518          call symputx('length' || compress(put(_n_, 3.)), put(length, 3.));
+3519  
+3520          if upcase(type) in ("INTEGER", "FLOAT") then call symputx('type' || compress(put(_n_,
+3520! 3.)), "");
+3521          else if upcase(type) in ("TEXT", "DATE", "DATETIME", "TIME") then call symputx('type'
+3521! || compress(put(_n_, 3.)), "$");
+3522          else put "ERR" "OR: not using a valid ODM type.  " type=;
+3523  
+3524          length allvariables $ 32767;
+3525          retain allvariables;
+3526          allvariables = compress(allvariables) || "|" || left(variable);
+3527          if eof then call symputx(upcase(compress("&dataset" || 'ALLVARIABLES')),
+3527! left(trim(translate(allvariables," ","|"))));
+3528      run;
+3529  
+3530      data EMPTY_&dataset;
+3531          %do i=1 %to &vars;
+3532             attrib &&var&i label="&&label&i"  %if "&&length&i" ne "" %then
+3532! length=&&type&i.&&length&i... ;
+3533             ;
+3534             %if &&type&i=$ %then retain &&var&i '';
+3535             %else retain &&var&i .;
+3536             ;
+3537          %end;
+3538          if 0;
+3539      run;
+3540  
+3541  %mend make_empty_dataset;
+3542  
+3543  /********************************************************ADaM:
+3543! ADEFF**************************************************************************************/
+3544  %make_empty_dataset(ADEFF);
+
+NOTE:    Variable Name Change.  Fixed Values -> Fixed_Values                    
+NOTE: One or more variables were converted because the data type is not supported by the V9 engine. 
+      For more details, run with options MSGLEVEL=I.
+NOTE: The import data set has 106 observations and 18 variables.
+NOTE: WORK._TEMP data set was successfully created.
+NOTE: PROCEDURE IMPORT used (Total process time):
+      real time           0.06 秒
+      cpu time            0.03 秒
+      
+
+
+NOTE: There were 28 observations read from the data set WORK._TEMP.
+      WHERE domain='ADEFF';
+NOTE: The data set WORK._TEMP has 28 observations and 18 variables.
+NOTE: PROCEDURE SORT used (Total process time):
+      real time           0.00 秒
+      cpu time            0.01 秒
+      
+
+
+NOTE: There were 28 observations read from the data set WORK._TEMP.
+NOTE: DATA 陳述式 used (Total process time):
+      real time           0.00 秒
+      cpu time            0.01 秒
+      
+
+
+NOTE: The data set WORK.EMPTY_ADEFF has 0 observations and 28 variables.
+NOTE: DATA 陳述式 used (Total process time):
+      real time           0.00 秒
+      cpu time            0.00 秒
+      
+
+3545  
+3546  data adsl;
+3547  set adam.adsl;
+3548  run;
+
+NOTE: There were 60 observations read from the data set ADAM.ADSL.
+NOTE: The data set WORK.ADSL has 60 observations and 27 variables.
+NOTE: DATA 陳述式 used (Total process time):
+      real time           0.01 秒
+      cpu time            0.00 秒
+      
+
+3549  
+3550  data xp;
+3551  set sdtm.xp;
+3552  run;
+
+NOTE: There were 180 observations read from the data set SDTM.XP.
+NOTE: The data set WORK.XP has 180 observations and 15 variables.
+NOTE: DATA 陳述式 used (Total process time):
+      real time           0.01 秒
+      cpu time            0.01 秒
+      
+
+3553  
+3554  proc transpose data=work.xp out=xp_trans (drop= _:);
+3555  by USUBJID;
+3556  var XPSTRESN;
+3557  id VISIT;
+3558  idlabel VISIT;
+3559  run;
+
+NOTE: There were 180 observations read from the data set WORK.XP.
+NOTE: The data set WORK.XP_TRANS has 60 observations and 4 variables.
+NOTE: PROCEDURE TRANSPOSE used (Total process time):
+      real time           0.01 秒
+      cpu time            0.00 秒
+      
+
+3560  
+3561  data xp_trans_1;
+3562  set xp_trans;
+3563  CHG_3=Month_3-Baseline;
+3564  CHG_6=Month_6-Baseline;
+3565  run;
+
+NOTE: Missing values were generated as a result of performing an operation on missing values.
+      Each place is given by: (Number of times) at (Line):(Column).
+      1 於 3563:14   2 於 3564:14   
+NOTE: There were 60 observations read from the data set WORK.XP_TRANS.
+NOTE: The data set WORK.XP_TRANS_1 has 60 observations and 6 variables.
+NOTE: DATA 陳述式 used (Total process time):
+      real time           0.01 秒
+      cpu time            0.00 秒
+      
+
+3566  
+3567  
+3568  proc sql;
+3569  create table adeff_1 as
+3570  select a.STUDYID, a.USUBJID, a.SITEID, a.COUNTRY,
+3571  a.RANDDT format=date9.,
+3572  a.AGE, a.AGEGR1N, a.AGEGR1, a.SEX, a.RACE,
+3573  a.TRT01PN as TRTPN,
+3574  a.TRT01P as TRTP,
+3575  b.XPTESTCD as PARAMCD,
+3576  b.XPTEST as PARAM,
+3577  b.VISIT as AVISIT,
+3578      case
+3579          when b.VISIT="Baseline" then 0
+3580          when b.VISIT="Month 3" then 3
+3581          when b.VISIT="Month 6" then 6
+3582          else .
+3583      end as AVISITN,
+3584  b.XPBLFL as ABLFL, b.XPSEQ as XPSEQ,
+3585  b.VISITNUM as VISITNUM,
+3586  input(b.XPDTC, yymmdd10.) as ADT format=date9.,
+3587  b.XPDY as ADY,
+3588      case
+3589          when b.VISIT in ("Month 3", "Month 6") then b.XPSTRESN
+3590      end as AVAL,
+3591  
+3592      case
+3593          when b.VISIT in ("Month 3", "Month 6") then b.XPSTRESC
+3594      end as AVALC,
+3595  
+3596      case
+3597          when b.VISIT = "Baseline"  then b.XPSTRESN
+3598      end as BASE,
+3599  
+3600      case
+3601          when b.VISIT="Month 3" then c.CHG_3
+3602          when b.VISIT="Month 6" then c.CHG_6
+3603      end as CHG,
+3604  
+3605      case
+3606          when ^missing(calculated CHG) and calculated CHG <= -2 then "Y"
+3607          when ^missing(calculated CHG) and calculated CHG > -2  then "N"
+3608          else ""
+3609      end as CRIT1FL,
+3610  
+3611   "Pain improvement from baseline of at least 2 points" as CRIT1,
+3612  
+3613      case
+3614          when ^missing(a.RANDDT) then 'Y'
+3615          else 'N'
+3616      end as ITTFL
+3617  
+3618  from work.adsl as a right join work.xp as b on a.USUBJID=b.USUBJID
+3619  left join work.xp_trans_1 as c on b.USUBJID=c.USUBJID
+3620  order by USUBJID, XPSEQ;
+NOTE: A CASE expression has no ELSE clause. Cases not accounted for by the WHEN clauses will result 
+      in a missing value for the CASE expression.
+NOTE: A CASE expression has no ELSE clause. Cases not accounted for by the WHEN clauses will result 
+      in a missing value for the CASE expression.
+NOTE: A CASE expression has no ELSE clause. Cases not accounted for by the WHEN clauses will result 
+      in a missing value for the CASE expression.
+NOTE: A CASE expression has no ELSE clause. Cases not accounted for by the WHEN clauses will result 
+      in a missing value for the CASE expression.
+NOTE: Table WORK.ADEFF_1 created, with 180 rows and 28 columns.
+
+3621  quit;
+NOTE: PROCEDURE SQL used (Total process time):
+      real time           0.01 秒
+      cpu time            0.04 秒
+      
+
+3622  
+3623  data adam.adeff (keep= &ADEFFallvariables);
+3624  set work.empty_adeff adeff_1;
+3625  run;
+
+WARNING: Multiple lengths were specified for the variable AGEGR1 by input data set(s). This can 
+         cause truncation of data.
+WARNING: Multiple lengths were specified for the variable AVISIT by input data set(s). This can 
+         cause truncation of data.
+WARNING: Multiple lengths were specified for the variable ABLFL by input data set(s). This can cause 
+         truncation of data.
+WARNING: Multiple lengths were specified for the variable AVALC by input data set(s). This can cause 
+         truncation of data.
+NOTE: There were 0 observations read from the data set WORK.EMPTY_ADEFF.
+NOTE: There were 180 observations read from the data set WORK.ADEFF_1.
+NOTE: The data set ADAM.ADEFF has 180 observations and 28 variables.
+NOTE: DATA 陳述式 used (Total process time):
+      real time           0.00 秒
+      cpu time            0.00 秒
+      
+
+3626  
+3627  ;
+3628  proc printto log=unclear;
+3629  run;
+
