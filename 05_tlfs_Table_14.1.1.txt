@@ -1,146 +1,146 @@
 NOTE: PROCEDURE PRINTTO used (Total process time):
-      real time           0.00 秒
+      real time           0.01 秒
       cpu time            0.00 秒
       
 
-2622  %include;
+3840  %include;
 ERROR: Incorrect %INCLUDE statement will not be executed. There is a syntax error.
-2623  
-2624  /*******************************************************************************
-2625  * Program Name : 05_tlfs_Table_14.1.1.sas
-2626  * Purpose      : TLFs_Summary of Demographics (ITT Population):
-2627                              Comparisons of baseline characteristics by treatment group
-2628  * Author       : Chun-Ju (Ruby) Yang
-2629  * Date         : 2026-12-28
-2630  * Input        :  ADSL (AGE, AGEGR1, SEX, RACE)
-2631  * Output       : Table_14.1.1.rtf
-2632  *******************************************************************************/
-2633  
-2634  libname ADAM "C:\Users\楊淳茹\OneDrive\桌面\Resume\Linkedin 專案\CDISC\ADaM";
+3841  
+3842  /*******************************************************************************
+3843  * Program Name : 05_tlfs_Table_14.1.1.sas
+3844  * Purpose      : TLFs_Summary of Demographics (ITT Population):
+3845                              Comparisons of baseline characteristics by treatment group
+3846  * Author       : Chun-Ju (Ruby) Yang
+3847  * Date         : 2026-12-28
+3848  * Input        :  ADSL (AGE, AGEGR1, SEX, RACE)
+3849  * Output       : Table_14.1.1.rtf
+3850  *******************************************************************************/
+3851  
+3852  libname ADAM "C:\Users\楊淳茹\OneDrive\桌面\Resume\Linkedin 專案\CDISC\ADaM";
 NOTE: Libref ADAM was successfully assigned as follows: 
       Engine:        V9 
       Physical Name: C:\Users\楊淳茹\OneDrive\桌面\Resume\Linkedin 專案\CDISC\ADaM
-2635  libname TLF "C:\Users\楊淳茹\OneDrive\桌面\Resume\Linkedin 專案\CDISC\TLF";
+3853  libname TLF "C:\Users\楊淳茹\OneDrive\桌面\Resume\Linkedin 專案\CDISC\TLF";
 NOTE: Libref TLF was successfully assigned as follows: 
       Engine:        V9 
       Physical Name: C:\Users\楊淳茹\OneDrive\桌面\Resume\Linkedin 專案\CDISC\TLF
-2636  
-2637      proc freq data=adam.adsl noprint;
-2638      tables SEX*TRT01PN / cmh outpct;
-2639      output out = pvalue cmh;
-2640      run;
+3854  
+3855      proc freq data=adam.adsl noprint;
+3856      tables SEX*TRT01PN / cmh outpct;
+3857      output out = pvalue cmh;
+3858      run;
 
 NOTE: There were 60 observations read from the data set ADAM.ADSL.
 NOTE: The data set WORK.PVALUE has 1 observations and 10 variables.
 NOTE: PROCEDURE FREQ used (Total process time):
-      real time           0.02 秒
-      cpu time            0.00 秒
+      real time           0.03 秒
+      cpu time            0.01 秒
       
 
-2641  
-2642  %let data=adam.adsl;
-2643  %let class=TRT01PN;
-2644  %let list=AGEGR1 SEX RACE;
-2645  %Macro freq;
-2646  data base;
-2647  length variable $50 class_th $20 class_type $50 number $20 pct $20 pvalue $20;
-2648  if 0;
-2649  run;
-2650  
-2651  %let count_list = %sysfunc(countw(&list.));
-2652  
-2653  %do i=1 %to &count_list.;
-2654      %let x=%scan(&list., &i.);
-2655  
-2656      proc freq data=&data noprint;
-2657      where ITTFL="Y";
-2658      tables &x /  out=a0_&x;
-2659      run;
-2660  
-2661      proc freq data=&data noprint;
-2662      tables &x*&class / cmh outpct out=a1_&x;
-2663      run;
-2664  
-2665      data a0;
-2666      length variable $50;
-2667      set a0_&x;
-2668      variable="&x";
-2669      class_th="All";
-2670      class_type=cats(&x);
-2671      number=put(count, 8.0);
-2672      pct=put(percent, 8.2);
-2673      drop &x count percent;
-2674      run;
-2675  
-2676      data a1;
-2677      length variable $50;
-2678      set a1_&x;
-2679      variable = "&x";
-2680      if &class=. then delete;
-2681      class_th=cats(&class);
-2682      class_type=cats(&x);
-2683      number=put(count, 8.0);
-2684      pct=put(PCT_COL, 8.2);
-2685      drop &x count PCT_COL PERCENT PCT_ROW &class;
-2686      run;
-2687  
-2688      data a0_1;
-2689      length variable $50;
-2690      set a0 a1;
-2691      run;
-2692  
-2693      proc freq data=&data noprint;
-2694      tables &x*&class / cmh outpct;
-2695      output out = a2_&x._pvalue cmh;
-2696      run;
-2697  
-2698      data a2_pvalue;
-2699      length variable $50;
-2700      set a2_&x._pvalue(keep= n P_CMHGA);
-2701      variable="&x";
-2702      class_th="All";
-2703      class_type="All";
-2704      number=put(n, 8.0);
-2705      drop &x n;
-2706      run;
-2707  
-2708      data a3;
-2709      retain variable class_th class_type number pct P_CMHGA;
-2710      set a0_1 a2_pvalue;
-2711      run;
-2712  
-2713      proc sort data=a3;
-2714      by class_th class_type;
-2715      run;
-2716  
-2717      data table1_&x;
-2718      length pvalue $20;
-2719      set a3;
-2720      if class_th="All" and class_type="All" then pct_std="100";
-2721      if missing(P_CMHGA) then pvalue="";
-2722      else if P_CMHGA<0.0001 then pvalue="<.0001";
-2723      else do;
-2724          pvalue = strip(put(P_CMHGA, 6.4));
-2725          if substr(pvalue, 1, 1) = "." then pvalue = cats("0", pvalue);
-2726      end;
-2727      drop P_CMHGA;
-2728      run;
-2729  
-2730      proc append base=base data=table1_&x force;
-2731      run;
-2732  
-2733  %end;
-2734  
-2735  data table1_freq;
-2736  set base;
-2737  run;
-2738  
-2739  proc datasets lib=work nolist;
-2740  delete base a:;
-2741  quit;
-2742  
-2743  %mend;
-2744  %freq;
+3859  
+3860  %let data=adam.adsl;
+3861  %let class=TRT01PN;
+3862  %let list=AGEGR1 SEX RACE;
+3863  %Macro freq;
+3864  data base;
+3865  length variable $50 class_th $20 class_type $50 number $20 pct $20 pvalue $20;
+3866  if 0;
+3867  run;
+3868  
+3869  %let count_list = %sysfunc(countw(&list.));
+3870  
+3871  %do i=1 %to &count_list.;
+3872      %let x=%scan(&list., &i.);
+3873  
+3874      proc freq data=&data noprint;
+3875      where ITTFL="Y";
+3876      tables &x /  out=a0_&x;
+3877      run;
+3878  
+3879      proc freq data=&data noprint;
+3880      tables &x*&class / cmh outpct out=a1_&x;
+3881      run;
+3882  
+3883      data a0;
+3884      length variable $50;
+3885      set a0_&x;
+3886      variable="&x";
+3887      class_th="All";
+3888      class_type=cats(&x);
+3889      number=put(count, 8.0);
+3890      pct=put(percent, 8.2);
+3891      drop &x count percent;
+3892      run;
+3893  
+3894      data a1;
+3895      length variable $50;
+3896      set a1_&x;
+3897      variable = "&x";
+3898      if &class=. then delete;
+3899      class_th=cats(&class);
+3900      class_type=cats(&x);
+3901      number=put(count, 8.0);
+3902      pct=put(PCT_COL, 8.2);
+3903      drop &x count PCT_COL PERCENT PCT_ROW &class;
+3904      run;
+3905  
+3906      data a0_1;
+3907      length variable $50;
+3908      set a0 a1;
+3909      run;
+3910  
+3911      proc freq data=&data noprint;
+3912      tables &x*&class / cmh outpct;
+3913      output out = a2_&x._pvalue cmh;
+3914      run;
+3915  
+3916      data a2_pvalue;
+3917      length variable $50;
+3918      set a2_&x._pvalue(keep= n P_CMHGA);
+3919      variable="&x";
+3920      class_th="All";
+3921      class_type="All";
+3922      number=put(n, 8.0);
+3923      drop &x n;
+3924      run;
+3925  
+3926      data a3;
+3927      retain variable class_th class_type number pct P_CMHGA;
+3928      set a0_1 a2_pvalue;
+3929      run;
+3930  
+3931      proc sort data=a3;
+3932      by class_th class_type;
+3933      run;
+3934  
+3935      data table1_&x;
+3936      length pvalue $20;
+3937      set a3;
+3938      if class_th="All" and class_type="All" then pct_std="100";
+3939      if missing(P_CMHGA) then pvalue="";
+3940      else if P_CMHGA<0.0001 then pvalue="<.0001";
+3941      else do;
+3942          pvalue = strip(put(P_CMHGA, 6.4));
+3943          if substr(pvalue, 1, 1) = "." then pvalue = cats("0", pvalue);
+3944      end;
+3945      drop P_CMHGA;
+3946      run;
+3947  
+3948      proc append base=base data=table1_&x force;
+3949      run;
+3950  
+3951  %end;
+3952  
+3953  data table1_freq;
+3954  set base;
+3955  run;
+3956  
+3957  proc datasets lib=work nolist;
+3958  delete base a:;
+3959  quit;
+3960  
+3961  %mend;
+3962  %freq;
 
 NOTE: Variable variable is uninitialized.
 NOTE: Variable class_th is uninitialized.
@@ -151,7 +151,7 @@ NOTE: Variable pvalue is uninitialized.
 NOTE: The data set WORK.BASE has 0 observations and 6 variables.
 NOTE: DATA 陳述式 used (Total process time):
       real time           0.00 秒
-      cpu time            0.01 秒
+      cpu time            0.00 秒
       
 
 
@@ -159,7 +159,7 @@ NOTE: There were 60 observations read from the data set ADAM.ADSL.
       WHERE ITTFL='Y';
 NOTE: The data set WORK.A0_AGEGR1 has 2 observations and 3 variables.
 NOTE: PROCEDURE FREQ used (Total process time):
-      real time           0.00 秒
+      real time           0.01 秒
       cpu time            0.00 秒
       
 
@@ -167,8 +167,8 @@ NOTE: PROCEDURE FREQ used (Total process time):
 NOTE: There were 60 observations read from the data set ADAM.ADSL.
 NOTE: The data set WORK.A1_AGEGR1 has 4 observations and 6 variables.
 NOTE: PROCEDURE FREQ used (Total process time):
-      real time           0.02 秒
-      cpu time            0.01 秒
+      real time           0.01 秒
+      cpu time            0.00 秒
       
 
 
@@ -195,15 +195,15 @@ NOTE: There were 4 observations read from the data set WORK.A1.
 NOTE: The data set WORK.A0_1 has 6 observations and 5 variables.
 NOTE: DATA 陳述式 used (Total process time):
       real time           0.00 秒
-      cpu time            0.00 秒
+      cpu time            0.01 秒
       
 
 
 NOTE: There were 60 observations read from the data set ADAM.ADSL.
 NOTE: The data set WORK.A2_AGEGR1_PVALUE has 1 observations and 28 variables.
 NOTE: PROCEDURE FREQ used (Total process time):
-      real time           0.04 秒
-      cpu time            0.04 秒
+      real time           0.03 秒
+      cpu time            0.01 秒
       
 
 
@@ -212,7 +212,7 @@ NOTE: There were 1 observations read from the data set WORK.A2_AGEGR1_PVALUE.
 NOTE: The data set WORK.A2_PVALUE has 1 observations and 5 variables.
 NOTE: DATA 陳述式 used (Total process time):
       real time           0.00 秒
-      cpu time            0.01 秒
+      cpu time            0.00 秒
       
 
 
@@ -221,7 +221,7 @@ NOTE: There were 1 observations read from the data set WORK.A2_PVALUE.
 NOTE: The data set WORK.A3 has 7 observations and 6 variables.
 NOTE: DATA 陳述式 used (Total process time):
       real time           0.00 秒
-      cpu time            0.03 秒
+      cpu time            0.00 秒
       
 
 
@@ -229,7 +229,7 @@ NOTE: There were 7 observations read from the data set WORK.A3.
 NOTE: The data set WORK.A3 has 7 observations and 6 variables.
 NOTE: PROCEDURE SORT used (Total process time):
       real time           0.00 秒
-      cpu time            0.00 秒
+      cpu time            0.01 秒
       
 
 
@@ -237,7 +237,7 @@ NOTE: There were 7 observations read from the data set WORK.A3.
 NOTE: The data set WORK.TABLE1_AGEGR1 has 7 observations and 7 variables.
 NOTE: DATA 陳述式 used (Total process time):
       real time           0.00 秒
-      cpu time            0.01 秒
+      cpu time            0.00 秒
       
 
 
@@ -254,7 +254,7 @@ NOTE: 7 observations added.
 NOTE: The data set WORK.BASE has 7 observations and 6 variables.
 NOTE: PROCEDURE APPEND used (Total process time):
       real time           0.00 秒
-      cpu time            0.01 秒
+      cpu time            0.00 秒
       
 
 
@@ -270,23 +270,23 @@ NOTE: PROCEDURE FREQ used (Total process time):
 NOTE: There were 60 observations read from the data set ADAM.ADSL.
 NOTE: The data set WORK.A1_SEX has 5 observations and 6 variables.
 NOTE: PROCEDURE FREQ used (Total process time):
-      real time           0.02 秒
-      cpu time            0.01 秒
+      real time           0.01 秒
+      cpu time            0.00 秒
       
 
 
 NOTE: There were 3 observations read from the data set WORK.A0_SEX.
 NOTE: The data set WORK.A0 has 3 observations and 5 variables.
 NOTE: DATA 陳述式 used (Total process time):
-      real time           0.00 秒
-      cpu time            0.03 秒
+      real time           0.01 秒
+      cpu time            0.01 秒
       
 
 
 NOTE: There were 5 observations read from the data set WORK.A1_SEX.
 NOTE: The data set WORK.A1 has 5 observations and 5 variables.
 NOTE: DATA 陳述式 used (Total process time):
-      real time           0.00 秒
+      real time           0.01 秒
       cpu time            0.00 秒
       
 
@@ -305,7 +305,7 @@ NOTE: DATA 陳述式 used (Total process time):
 NOTE: There were 60 observations read from the data set ADAM.ADSL.
 NOTE: The data set WORK.A2_SEX_PVALUE has 1 observations and 10 variables.
 NOTE: PROCEDURE FREQ used (Total process time):
-      real time           0.03 秒
+      real time           0.01 秒
       cpu time            0.01 秒
       
 
@@ -323,8 +323,8 @@ NOTE: There were 8 observations read from the data set WORK.A0_1.
 NOTE: There were 1 observations read from the data set WORK.A2_PVALUE.
 NOTE: The data set WORK.A3 has 9 observations and 6 variables.
 NOTE: DATA 陳述式 used (Total process time):
-      real time           0.01 秒
-      cpu time            0.00 秒
+      real time           0.00 秒
+      cpu time            0.01 秒
       
 
 
@@ -332,7 +332,7 @@ NOTE: There were 9 observations read from the data set WORK.A3.
 NOTE: The data set WORK.A3 has 9 observations and 6 variables.
 NOTE: PROCEDURE SORT used (Total process time):
       real time           0.00 秒
-      cpu time            0.01 秒
+      cpu time            0.00 秒
       
 
 
@@ -357,7 +357,7 @@ NOTE: 9 observations added.
 NOTE: The data set WORK.BASE has 16 observations and 6 variables.
 NOTE: PROCEDURE APPEND used (Total process time):
       real time           0.00 秒
-      cpu time            0.00 秒
+      cpu time            0.01 秒
       
 
 
@@ -365,7 +365,7 @@ NOTE: There were 60 observations read from the data set ADAM.ADSL.
       WHERE ITTFL='Y';
 NOTE: The data set WORK.A0_RACE has 3 observations and 3 variables.
 NOTE: PROCEDURE FREQ used (Total process time):
-      real time           0.00 秒
+      real time           0.01 秒
       cpu time            0.00 秒
       
 
@@ -373,7 +373,7 @@ NOTE: PROCEDURE FREQ used (Total process time):
 NOTE: There were 60 observations read from the data set ADAM.ADSL.
 NOTE: The data set WORK.A1_RACE has 6 observations and 6 variables.
 NOTE: PROCEDURE FREQ used (Total process time):
-      real time           0.02 秒
+      real time           0.00 秒
       cpu time            0.00 秒
       
 
@@ -390,7 +390,7 @@ NOTE: There were 6 observations read from the data set WORK.A1_RACE.
 NOTE: The data set WORK.A1 has 6 observations and 5 variables.
 NOTE: DATA 陳述式 used (Total process time):
       real time           0.00 秒
-      cpu time            0.00 秒
+      cpu time            0.01 秒
       
 
 
@@ -401,15 +401,15 @@ NOTE: There were 6 observations read from the data set WORK.A1.
 NOTE: The data set WORK.A0_1 has 9 observations and 5 variables.
 NOTE: DATA 陳述式 used (Total process time):
       real time           0.00 秒
-      cpu time            0.01 秒
+      cpu time            0.00 秒
       
 
 
 NOTE: There were 60 observations read from the data set ADAM.ADSL.
 NOTE: The data set WORK.A2_RACE_PVALUE has 1 observations and 10 variables.
 NOTE: PROCEDURE FREQ used (Total process time):
-      real time           0.04 秒
-      cpu time            0.03 秒
+      real time           0.02 秒
+      cpu time            0.00 秒
       
 
 
@@ -417,7 +417,7 @@ WARNING: The variable RACE in the DROP, KEEP, or RENAME list has never been refe
 NOTE: There were 1 observations read from the data set WORK.A2_RACE_PVALUE.
 NOTE: The data set WORK.A2_PVALUE has 1 observations and 5 variables.
 NOTE: DATA 陳述式 used (Total process time):
-      real time           0.00 秒
+      real time           0.01 秒
       cpu time            0.01 秒
       
 
@@ -427,7 +427,7 @@ NOTE: There were 1 observations read from the data set WORK.A2_PVALUE.
 NOTE: The data set WORK.A3 has 10 observations and 6 variables.
 NOTE: DATA 陳述式 used (Total process time):
       real time           0.00 秒
-      cpu time            0.01 秒
+      cpu time            0.00 秒
       
 
 
@@ -435,7 +435,7 @@ NOTE: There were 10 observations read from the data set WORK.A3.
 NOTE: The data set WORK.A3 has 10 observations and 6 variables.
 NOTE: PROCEDURE SORT used (Total process time):
       real time           0.00 秒
-      cpu time            0.01 秒
+      cpu time            0.00 秒
       
 
 
@@ -467,7 +467,7 @@ NOTE: PROCEDURE APPEND used (Total process time):
 NOTE: There were 26 observations read from the data set WORK.BASE.
 NOTE: The data set WORK.TABLE1_FREQ has 26 observations and 6 variables.
 NOTE: DATA 陳述式 used (Total process time):
-      real time           0.01 秒
+      real time           0.00 秒
       cpu time            0.00 秒
       
 
@@ -476,109 +476,115 @@ NOTE: Deleting WORK.BASE (memtype=DATA).
 NOTE: Deleting WORK.A0 (memtype=DATA).
 NOTE: Deleting WORK.A0_1 (memtype=DATA).
 NOTE: Deleting WORK.A0_AGEGR1 (memtype=DATA).
+NOTE: Deleting WORK.A0_CRIT1FL (memtype=DATA).
 NOTE: Deleting WORK.A0_RACE (memtype=DATA).
 NOTE: Deleting WORK.A0_SEX (memtype=DATA).
 NOTE: Deleting WORK.A1 (memtype=DATA).
 NOTE: Deleting WORK.A1_AGEGR1 (memtype=DATA).
+NOTE: Deleting WORK.A1_CRIT1FL (memtype=DATA).
 NOTE: Deleting WORK.A1_RACE (memtype=DATA).
 NOTE: Deleting WORK.A1_SEX (memtype=DATA).
 NOTE: Deleting WORK.A2_AGEGR1_PVALUE (memtype=DATA).
+NOTE: Deleting WORK.A2_CRIT1FL_PVALUE (memtype=DATA).
 NOTE: Deleting WORK.A2_PVALUE (memtype=DATA).
 NOTE: Deleting WORK.A2_RACE_PVALUE (memtype=DATA).
 NOTE: Deleting WORK.A2_SEX_PVALUE (memtype=DATA).
 NOTE: Deleting WORK.A3 (memtype=DATA).
+NOTE: Deleting WORK.ADEFF_1 (memtype=DATA).
+NOTE: Deleting WORK.ADEFF_SORT (memtype=DATA).
+NOTE: Deleting WORK.ADSL (memtype=DATA).
 NOTE: PROCEDURE DATASETS used (Total process time):
-      real time           0.01 秒
+      real time           0.00 秒
       cpu time            0.00 秒
       
 
-2745  
-2746  
-2747  /*排版*/
-2748  proc sql noprint;
-2749  create table p_ref as
-2750  select distinct variable, pvalue as p_all
-2751  from table1_freq
-2752  where not missing(pvalue)  and class_th = "All" and class_type = "All";
+3963  
+3964  
+3965  /*排版*/
+3966  proc sql noprint;
+3967  create table p_ref as
+3968  select distinct variable, pvalue as p_all
+3969  from table1_freq
+3970  where not missing(pvalue)  and class_th = "All" and class_type = "All";
 NOTE: Table WORK.P_REF created, with 3 rows and 2 columns.
 
-2753  quit;
-NOTE: PROCEDURE SQL used (Total process time):
-      real time           0.01 秒
-      cpu time            0.00 秒
-      
-
-2754  
-2755  proc sql;
-2756  create table table1_p as
-2757  select a.*, coalesce(b.p_all, a.pvalue) as pvalue_all
-2758  from table1_freq as a left join p_ref as b on a.variable = b.variable;
-NOTE: Table WORK.TABLE1_P created, with 26 rows and 7 columns.
-
-2759  quit;
+3971  quit;
 NOTE: PROCEDURE SQL used (Total process time):
       real time           0.00 秒
       cpu time            0.00 秒
       
 
-2760  
-2761  
-2762  data table1_formatted;
-2763  set table1_p;
-2764  length label $50 val $40;
-2765  if variable="AGEGR1" and class_type="All"  then do; ord = 1; label = "Age Group, n (%)"; val =
-2765! strip(number); output; end;
-2766  else if variable="AGEGR1" and class_type="<55 Years" then do; ord = 2; label = "^{unicode
-2766! 00A0}<55 Years"; val =  cat(strip(number), " (", strip(pct), ")"); output; end;
-2767  else if variable="AGEGR1" and class_type=">=55 Years"  then do; ord = 3; label = "^{unicode
-2767! 00A0}>=55 Years"; val = cat(strip(number), " (", strip(pct), ")"); output; end;
-2768  else if variable="SEX" and class_type="All"  then do; ord = 4; label = "Sex, n (%)"; val =
-2768! strip(number); output; end;
-2769  else if variable="SEX" and class_type="M" then do; ord = 5; label = "^{unicode 00A0}Male"; val
-2769! = cat(strip(number), " (", strip(pct), ")"); output; end;
-2770  else if variable="SEX" and class_type="F" then do; ord = 6; label = "^{unicode 00A0}Female";
-2770! val = cat(strip(number), " (", strip(pct), ")"); output; end;
-2771  else if variable="SEX" and class_type="U" then do; ord = 7; label = "^{unicode 00A0}Unknown";
-2771! val = cat(strip(number), " (", strip(pct), ")"); output; end;
-2772  else if variable="RACE" and class_type="All"  then do; ord = 8; label = "Race, n (%)"; val =
-2772! strip(number); output; end;
-2773  else if variable="RACE" and class_type="White" then do; ord = 9; label = "^{unicode 00A0}White"
-2773! ; val = cat(strip(number), " (", strip(pct), ")"); output; end;
-2774  else if variable="RACE" and class_type="Black or African American" then do; ord = 10; label =
-2774! "^{unicode 00A0}Black or African American"; val = cat(strip(number), " (", strip(pct), ")");
-2774! output; end;
-2775  else if variable="RACE" and class_type="Asian" then do; ord = 11; label = "^{unicode
-2775! 00A0}Asian"; val = cat(strip(number), " (", strip(pct), ")"); output; end;
-2776  if missing(ord) then delete;
-2777  drop number_mean pct_std class_type;
-2778  run;
+3972  
+3973  proc sql;
+3974  create table table1_p as
+3975  select a.*, coalesce(b.p_all, a.pvalue) as pvalue_all
+3976  from table1_freq as a left join p_ref as b on a.variable = b.variable;
+NOTE: Table WORK.TABLE1_P created, with 26 rows and 7 columns.
+
+3977  quit;
+NOTE: PROCEDURE SQL used (Total process time):
+      real time           0.00 秒
+      cpu time            0.00 秒
+      
+
+3978  
+3979  
+3980  data table1_formatted;
+3981  set table1_p;
+3982  length label $50 val $40;
+3983  if variable="AGEGR1" and class_type="All"  then do; ord = 1; label = "Age Group, n (%)"; val =
+3983! strip(number); output; end;
+3984  else if variable="AGEGR1" and class_type="<55 Years" then do; ord = 2; label = "^{unicode
+3984! 00A0}<55 Years"; val =  cat(strip(number), " (", strip(pct), ")"); output; end;
+3985  else if variable="AGEGR1" and class_type=">=55 Years"  then do; ord = 3; label = "^{unicode
+3985! 00A0}>=55 Years"; val = cat(strip(number), " (", strip(pct), ")"); output; end;
+3986  else if variable="SEX" and class_type="All"  then do; ord = 4; label = "Sex, n (%)"; val =
+3986! strip(number); output; end;
+3987  else if variable="SEX" and class_type="M" then do; ord = 5; label = "^{unicode 00A0}Male"; val
+3987! = cat(strip(number), " (", strip(pct), ")"); output; end;
+3988  else if variable="SEX" and class_type="F" then do; ord = 6; label = "^{unicode 00A0}Female";
+3988! val = cat(strip(number), " (", strip(pct), ")"); output; end;
+3989  else if variable="SEX" and class_type="U" then do; ord = 7; label = "^{unicode 00A0}Unknown";
+3989! val = cat(strip(number), " (", strip(pct), ")"); output; end;
+3990  else if variable="RACE" and class_type="All"  then do; ord = 8; label = "Race, n (%)"; val =
+3990! strip(number); output; end;
+3991  else if variable="RACE" and class_type="White" then do; ord = 9; label = "^{unicode 00A0}White"
+3991! ; val = cat(strip(number), " (", strip(pct), ")"); output; end;
+3992  else if variable="RACE" and class_type="Black or African American" then do; ord = 10; label =
+3992! "^{unicode 00A0}Black or African American"; val = cat(strip(number), " (", strip(pct), ")");
+3992! output; end;
+3993  else if variable="RACE" and class_type="Asian" then do; ord = 11; label = "^{unicode
+3993! 00A0}Asian"; val = cat(strip(number), " (", strip(pct), ")"); output; end;
+3994  if missing(ord) then delete;
+3995  drop number_mean pct_std class_type;
+3996  run;
 
 WARNING: The variable number_mean in the DROP, KEEP, or RENAME list has never been referenced.
 WARNING: The variable pct_std in the DROP, KEEP, or RENAME list has never been referenced.
 NOTE: There were 26 observations read from the data set WORK.TABLE1_P.
 NOTE: The data set WORK.TABLE1_FORMATTED has 26 observations and 9 variables.
 NOTE: DATA 陳述式 used (Total process time):
-      real time           0.00 秒
-      cpu time            0.00 秒
+      real time           0.01 秒
+      cpu time            0.01 秒
       
 
-2779  
-2780  proc sort data=table1_formatted out=table1_formatted_1;
-2781  by ord label class_th;run;
+3997  
+3998  proc sort data=table1_formatted out=table1_formatted_1;
+3999  by ord label class_th;run;
 
 NOTE: There were 26 observations read from the data set WORK.TABLE1_FORMATTED.
 NOTE: The data set WORK.TABLE1_FORMATTED_1 has 26 observations and 9 variables.
 NOTE: PROCEDURE SORT used (Total process time):
       real time           0.00 秒
-      cpu time            0.00 秒
+      cpu time            0.01 秒
       
 
-2782  
-2783  proc transpose data=table1_formatted_1 out=table1_transposed (drop=_NAME_) prefix=trt_;
-2784      by ord label;
-2785      id class_th;
-2786      var val;
-2787  run;
+4000  
+4001  proc transpose data=table1_formatted_1 out=table1_transposed (drop=_NAME_) prefix=trt_;
+4002      by ord label;
+4003      id class_th;
+4004      var val;
+4005  run;
 
 NOTE: There were 26 observations read from the data set WORK.TABLE1_FORMATTED_1.
 NOTE: The data set WORK.TABLE1_TRANSPOSED has 11 observations and 5 variables.
@@ -587,23 +593,23 @@ NOTE: PROCEDURE TRANSPOSE used (Total process time):
       cpu time            0.01 秒
       
 
-2788  
-2789  proc sql;
-2790  create table table1_trans1 as
-2791  select a.*, b.pvalue_all from table1_transposed as a left join (select distinct ord, pvalue_all
-2791!  from table1_formatted_1) as b
-2792  on a.ord=b.ord and index(a.label, "^{unicode 00A0}")=0;
+4006  
+4007  proc sql;
+4008  create table table1_trans1 as
+4009  select a.*, b.pvalue_all from table1_transposed as a left join (select distinct ord, pvalue_all
+4009!  from table1_formatted_1) as b
+4010  on a.ord=b.ord and index(a.label, "^{unicode 00A0}")=0;
 NOTE: Table WORK.TABLE1_TRANS1 created, with 11 rows and 6 columns.
 
-2793  quit;
+4011  quit;
 NOTE: PROCEDURE SQL used (Total process time):
       real time           0.01 秒
-      cpu time            0.03 秒
+      cpu time            0.01 秒
       
 
-2794  
-2795  data tlf.table14_1_1;
-2796  set work.table1_trans1;run;
+4012  
+4013  data tlf.table14_1_1;
+4014  set work.table1_trans1;run;
 
 NOTE: There were 11 observations read from the data set WORK.TABLE1_TRANS1.
 NOTE: The data set TLF.TABLE14_1_1 has 11 observations and 6 variables.
@@ -612,63 +618,63 @@ NOTE: DATA 陳述式 used (Total process time):
       cpu time            0.01 秒
       
 
-2797  
-2798  /*匯出到word*/
-2799  proc freq data=adam.adsl;
-2800  table TRT01PN TRT01P;
-2801  run;
+4015  
+4016  /*匯出到word*/
+4017  proc freq data=adam.adsl;
+4018  table TRT01PN TRT01P;
+4019  run;
 
 NOTE: There were 60 observations read from the data set ADAM.ADSL.
 NOTE: PROCEDURE FREQ used (Total process time):
-      real time           0.02 秒
+      real time           0.01 秒
       cpu time            0.00 秒
       
 
-2802  
-2803  TITLE;
-2804  FOOTNOTE;
-2805  
-2806  options nodate nonumber missing=' ' orientation=portrait;
-2807  ods escapechar='^';
-2808  ods rtf file="C:\Users\楊淳茹\OneDrive\桌面\Resume\Linkedin 專案\CDISC\TLF\Table_14.1.1.rtf"
-2808! style=Journal;
+4020  
+4021  TITLE;
+4022  FOOTNOTE;
+4023  
+4024  options nodate nonumber missing=' ' orientation=portrait;
+4025  ods escapechar='^';
+4026  ods rtf file="C:\Users\楊淳茹\OneDrive\桌面\Resume\Linkedin 專案\CDISC\TLF\Table_14.1.1.rtf"
+4026! style=Journal;
 NOTE: Writing RTF Body file: C:\Users\楊淳茹\OneDrive\桌面\Resume\Linkedin 
       專案\CDISC\TLF\Table_14.1.1.rtf
-2809  
-2810  ods text='^S={font_face="Times New Roman" font_size=11pt fontweight=bold}Table 14.1.1. Summary
-2810! of Demographics (ITT Population).';
-2811  ods text=' ';
-2812  
-2813  proc report data=tlf.table14_1_1 headskip split='|'
-2814  style(report)={width=100% cellpadding=2pt cellspacing=0pt rules=groups frame=hsides}
-2815  style(header)={font_face="Times New Roman" font_size=9pt fontweight=bold}
-2816  style(column)={font_face="Times New Roman" font_size=8.5pt};
-2817  column ord label trt_all trt_0 trt_1 pvalue_all;
-2818  define ord  / order noprint;
-2819  define label / "Parameter / Category" style(column)={just=left   cellwidth=2.5in};
-2820  define trt_all / "All|n = 60" style(column)={just=center cellwidth=1.1in};
-2821  define trt_0 / " Placebo|n = 29" style(column)={just=center cellwidth=1.1in};
-2822  define trt_1 / "Analgezia HCL 30 mg|n = 31" style(column)={just=center cellwidth=1.1in};
-2823  define pvalue_all / "|P-value" style(column)={just=center cellwidth=0.9in};
-2824  run;
+4027  
+4028  ods text='^S={font_face="Times New Roman" font_size=11pt fontweight=bold}Table 14.1.1. Summary
+4028! of Demographics (ITT Population).';
+4029  ods text=' ';
+4030  
+4031  proc report data=tlf.table14_1_1 headskip split='|'
+4032  style(report)={width=100% cellpadding=2pt cellspacing=0pt rules=groups frame=hsides}
+4033  style(header)={font_face="Times New Roman" font_size=9pt fontweight=bold}
+4034  style(column)={font_face="Times New Roman" font_size=8.5pt};
+4035  column ord label trt_all trt_0 trt_1 pvalue_all;
+4036  define ord  / order noprint;
+4037  define label / "Parameter / Category" style(column)={just=left   cellwidth=2.5in};
+4038  define trt_all / "All|n = 60" style(column)={just=center cellwidth=1.1in};
+4039  define trt_0 / " Placebo|n = 29" style(column)={just=center cellwidth=1.1in};
+4040  define trt_1 / "Analgezia HCL 30 mg|n = 31" style(column)={just=center cellwidth=1.1in};
+4041  define pvalue_all / "|P-value" style(column)={just=center cellwidth=0.9in};
+4042  run;
 
 NOTE: There were 11 observations read from the data set TLF.TABLE14_1_1.
 NOTE: PROCEDURE REPORT used (Total process time):
-      real time           0.47 秒
-      cpu time            0.25 秒
+      real time           0.51 秒
+      cpu time            0.31 秒
       
 
-2825  
-2826  ods text=' ';
-2827  ods text='^S={font_face="Times New Roman" font_size=8pt}Population: Intent-to-Treat (ITT)
-2827! population (ITTFL = "Y").';
-2828  ods text='^S={font_face="Times New Roman" font_size=8pt}Cochran-Mantel-Haenszel (CMH) general
-2828! association test.';
-2829  
-2830  /*關閉 ODS RTF 輸出 */
-2831  ods rtf close;
-2832  
-2833  ;
-2834  proc printto log=unclear;
-2835  run;
+4043  
+4044  ods text=' ';
+4045  ods text='^S={font_face="Times New Roman" font_size=8pt}Population: Intent-to-Treat (ITT)
+4045! population (ITTFL = "Y").';
+4046  ods text='^S={font_face="Times New Roman" font_size=8pt}Cochran-Mantel-Haenszel (CMH) general
+4046! association test.';
+4047  
+4048  /*關閉 ODS RTF 輸出 */
+4049  ods rtf close;
+4050  
+4051  ;
+4052  proc printto log=unclear;
+4053  run;
 
