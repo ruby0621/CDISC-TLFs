@@ -173,7 +173,7 @@ select a.*, b.pvalue_all from table1_transposed as a left join (select distinct 
 on a.ord=b.ord and index(a.label, "^{unicode 00A0}")=0;
 quit;
 
-data tlf.table1;
+data tlf.table14_1_1;
 set work.table1_trans1;run;
 
 /*匯出到word*/
@@ -188,10 +188,10 @@ options nodate nonumber missing=' ' orientation=portrait;
 ods escapechar='^';
 ods rtf file="C:\Users\楊淳茹\OneDrive\桌面\Resume\Linkedin 專案\CDISC\TLF\Table_14.1.1.rtf" style=Journal;
 
-ods text='^S={font_face="Times New Roman" font_size=11pt fontweight=bold}Table 1. Summary of Demographics (ITT Population).';
+ods text='^S={font_face="Times New Roman" font_size=11pt fontweight=bold}Table 14.1.1. Summary of Demographics (ITT Population).';
 ods text=' ';
 
-proc report data=tlf.table1 headskip split='|'
+proc report data=tlf.table14_1_1 headskip split='|'
 style(report)={width=100% cellpadding=2pt cellspacing=0pt rules=groups frame=hsides}
 style(header)={font_face="Times New Roman" font_size=9pt fontweight=bold}
 style(column)={font_face="Times New Roman" font_size=8.5pt};
