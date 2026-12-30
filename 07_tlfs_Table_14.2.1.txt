@@ -1,0 +1,449 @@
+NOTE: PROCEDURE PRINTTO used (Total process time):
+      real time           0.00 秒
+      cpu time            0.00 秒
+      
+
+3632  %include;
+ERROR: Incorrect %INCLUDE statement will not be executed. There is a syntax error.
+3633  
+3634  /*******************************************************************************
+3635  * Program Name : 07_tlfs_Table_14.2.1.sas
+3636  * Purpose      : TLFs_Responder Analysis by Visit
+3637  * Author       : Chun-Ju (Ruby) Yang
+3638  * Date         : 2026-12-30
+3639  * Input        :  ADEFF (CRIT1FL)
+3640  * Output       : Table_14.2.1.rtf
+3641  *******************************************************************************/
+3642  
+3643  libname ADAM "C:\Users\楊淳茹\OneDrive\桌面\Resume\Linkedin 專案\CDISC\ADaM";
+NOTE: Libref ADAM was successfully assigned as follows: 
+      Engine:        V9 
+      Physical Name: C:\Users\楊淳茹\OneDrive\桌面\Resume\Linkedin 專案\CDISC\ADaM
+3644  libname TLF "C:\Users\楊淳茹\OneDrive\桌面\Resume\Linkedin 專案\CDISC\TLF";
+NOTE: Libref TLF was successfully assigned as follows: 
+      Engine:        V9 
+      Physical Name: C:\Users\楊淳茹\OneDrive\桌面\Resume\Linkedin 專案\CDISC\TLF
+3645  
+3646  proc sort data=ADAM.ADEFF out=work.adeff_sort;
+3647  by CRIT1 AVISITN TRTPN USUBJID;
+3648  run;
+
+NOTE: There were 180 observations read from the data set ADAM.ADEFF.
+NOTE: The data set WORK.ADEFF_SORT has 180 observations and 28 variables.
+NOTE: PROCEDURE SORT used (Total process time):
+      real time           0.00 秒
+      cpu time            0.01 秒
+      
+
+3649  
+3650  proc freq data = a1_sort;
+ERROR: File WORK.A1_SORT.DATA does not exist.
+3651  by CRIT1 AVISITN;
+3652  where ITTFL='Y';
+WARNING: No data sets qualify for WHERE processing.
+3653  tables trtpn * crit1fl / chisq outpct out=out_a1;
+ERROR: No data set open to look up variables.
+ERROR: No data set open to look up variables.
+3654  run;
+
+NOTE: The SAS System stopped processing this step because of errors.
+WARNING: The data set WORK.OUT_A1 may be incomplete.  When this step was stopped there were 0 
+         observations and 0 variables.
+WARNING: 未取代資料集 WORK.OUT_A1，因為 this step was stopped.
+NOTE: PROCEDURE FREQ used (Total process time):
+      real time           0.00 秒
+      cpu time            0.00 秒
+      
+3655  
+3656  
+3657  %let data=work.adeff_sort;
+3658  %let class=TRTPN;
+3659  %let list=crit1fl;
+3660  %Macro freq;
+3661  data base;
+3662  length variable $50 AVISITN 8 class $20 class_type $50 number $20 pct $20 pvalue $20;
+3663  if 0;
+3664  run;
+3665  
+3666  %let count_list = %sysfunc(countw(&list.));
+3667  
+3668  %do i=1 %to &count_list.;
+3669      %let x=%scan(&list., &i.);
+3670  
+3671      proc freq data=&data noprint;
+3672      by CRIT1 AVISITN;
+3673      where ITTFL="Y";
+3674      tables &x /  out=a0_&x;
+3675      run;
+3676  
+3677      proc freq data=&data noprint;
+3678      by CRIT1 AVISITN;
+3679      tables &x*&class / chisq outpct out=a1_&x;
+3680      run;
+3681  
+3682      data a0;
+3683      length variable $50;
+3684      set a0_&x;
+3685      variable="&x";
+3686      class="All";
+3687      class_type=cats(&x);
+3688      number=put(count, 8.0);
+3689      pct=put(percent, 8.2);
+3690      drop &x count percent CRIT1;
+3691      run;
+3692  
+3693      data a1;
+3694      length variable $50;
+3695      set a1_&x;
+3696      variable = "&x";
+3697      if &class=. then delete;
+3698      class=cats(&class);
+3699      class_type=cats(&x);
+3700      number=put(count, 8.0);
+3701      pct=put(PCT_COL, 8.2);
+3702      drop &x count PCT_COL PERCENT PCT_ROW &class CRIT1;
+3703      run;
+3704  
+3705      data a0_1;
+3706      length variable $50;
+3707      set a0 a1;
+3708      run;
+3709  
+3710      proc freq data=&data noprint;
+3711      by CRIT1 AVISITN;
+3712      tables &x*&class / chisq outpct;
+3713      output out = a2_&x._pvalue chisq;
+3714      run;
+3715  
+3716      data a2_pvalue;
+3717      length variable $50;
+3718      set a2_&x._pvalue(keep= n P_PCHI AVISITN);
+3719      variable="&x";
+3720      class="All";
+3721      class_type="All";
+3722      number=put(n, 8.0);
+3723      drop &x n;
+3724      run;
+3725  
+3726      data a3;
+3727      retain variable AVISITN class class_type number pct P_PCHI;
+3728      set a0_1 a2_pvalue;
+3729      run;
+3730  
+3731      proc sort data=a3;
+3732      by class class_type;
+3733      run;
+3734  
+3735      data table1_&x;
+3736      length pvalue $20;
+3737      set a3;
+3738      if class="All" and class_type="All" then pct_std="100";
+3739      if missing(P_PCHI) then pvalue="";
+3740      else if P_PCHI<0.0001 then pvalue="<.0001";
+3741      else do;
+3742          pvalue = strip(put(P_PCHI, 6.4));
+3743          if substr(pvalue, 1, 1) = "." then pvalue = cats("0", pvalue);
+3744      end;
+3745      drop P_PCHI;
+3746      run;
+3747  
+3748      proc append base=base data=table1_&x force;
+3749      run;
+3750  
+3751  %end;
+3752  
+3753  data table1_freq;
+3754  set base;
+3755  run;
+3756  
+3757  proc sort data=table1_freq;
+3758  by AVISITN class class_type;
+3759  run;
+3760  
+3761  %mend;
+3762  %freq;
+
+
+
+NOTE: Variable variable is uninitialized.
+NOTE: Variable AVISITN is uninitialized.
+NOTE: Variable class is uninitialized.
+NOTE: Variable class_type is uninitialized.
+NOTE: Variable number is uninitialized.
+NOTE: Variable pct is uninitialized.
+NOTE: Variable pvalue is uninitialized.
+NOTE: The data set WORK.BASE has 0 observations and 7 variables.
+NOTE: DATA 陳述式 used (Total process time):
+      real time           0.00 秒
+      cpu time            0.00 秒
+      
+
+
+NOTE: There were 180 observations read from the data set WORK.ADEFF_SORT.
+      WHERE ITTFL='Y';
+NOTE: The data set WORK.A0_CRIT1FL has 7 observations and 5 variables.
+NOTE: PROCEDURE FREQ used (Total process time):
+      real time           0.00 秒
+      cpu time            0.00 秒
+      
+
+
+NOTE: No statistics are computed for CRIT1FL * TRTPN because all data are missing.
+NOTE: The above message was for the following BY group:
+      Analysis Criterion 1=Pain improvement from baseline of at least 2 points Analysis Visit (N)=0
+NOTE: There were 180 observations read from the data set WORK.ADEFF_SORT.
+NOTE: The data set WORK.A1_CRIT1FL has 12 observations and 8 variables.
+NOTE: PROCEDURE FREQ used (Total process time):
+      real time           0.01 秒
+      cpu time            0.00 秒
+      
+
+
+NOTE: There were 7 observations read from the data set WORK.A0_CRIT1FL.
+NOTE: The data set WORK.A0 has 7 observations and 6 variables.
+NOTE: DATA 陳述式 used (Total process time):
+      real time           0.01 秒
+      cpu time            0.00 秒
+      
+
+
+NOTE: There were 12 observations read from the data set WORK.A1_CRIT1FL.
+NOTE: The data set WORK.A1 has 12 observations and 6 variables.
+NOTE: DATA 陳述式 used (Total process time):
+      real time           0.00 秒
+      cpu time            0.00 秒
+      
+
+
+WARNING: Multiple lengths were specified for the variable class by input data set(s). This can cause 
+         truncation of data.
+NOTE: There were 7 observations read from the data set WORK.A0.
+NOTE: There were 12 observations read from the data set WORK.A1.
+NOTE: The data set WORK.A0_1 has 19 observations and 6 variables.
+NOTE: DATA 陳述式 used (Total process time):
+      real time           0.00 秒
+      cpu time            0.01 秒
+      
+
+
+NOTE: No statistics are computed for CRIT1FL * TRTPN because all data are missing.
+NOTE: The above message was for the following BY group:
+      Analysis Criterion 1=Pain improvement from baseline of at least 2 points Analysis Visit (N)=0
+NOTE: There were 180 observations read from the data set WORK.ADEFF_SORT.
+NOTE: The data set WORK.A2_CRIT1FL_PVALUE has 2 observations and 21 variables.
+NOTE: PROCEDURE FREQ used (Total process time):
+      real time           0.02 秒
+      cpu time            0.00 秒
+      
+
+
+WARNING: The variable crit1fl in the DROP, KEEP, or RENAME list has never been referenced.
+NOTE: There were 2 observations read from the data set WORK.A2_CRIT1FL_PVALUE.
+NOTE: The data set WORK.A2_PVALUE has 2 observations and 6 variables.
+NOTE: DATA 陳述式 used (Total process time):
+      real time           0.00 秒
+      cpu time            0.01 秒
+      
+
+
+NOTE: There were 19 observations read from the data set WORK.A0_1.
+NOTE: There were 2 observations read from the data set WORK.A2_PVALUE.
+NOTE: The data set WORK.A3 has 21 observations and 7 variables.
+NOTE: DATA 陳述式 used (Total process time):
+      real time           0.00 秒
+      cpu time            0.00 秒
+      
+
+
+NOTE: There were 21 observations read from the data set WORK.A3.
+NOTE: The data set WORK.A3 has 21 observations and 7 variables.
+NOTE: PROCEDURE SORT used (Total process time):
+      real time           0.01 秒
+      cpu time            0.00 秒
+      
+
+
+NOTE: There were 21 observations read from the data set WORK.A3.
+NOTE: The data set WORK.TABLE1_CRIT1FL has 21 observations and 8 variables.
+NOTE: DATA 陳述式 used (Total process time):
+      real time           0.01 秒
+      cpu time            0.00 秒
+      
+
+
+NOTE: Appending WORK.TABLE1_CRIT1FL to WORK.BASE.
+WARNING: Variable pct_std was not found on BASE file. The variable will not be added to the BASE 
+         file.
+WARNING: Variable class has different lengths on BASE and DATA files (BASE 20 DATA 3).
+WARNING: Variable class_type has different lengths on BASE and DATA files (BASE 50 DATA 200).
+WARNING: Variable number has different lengths on BASE and DATA files (BASE 20 DATA 8).
+WARNING: Variable pct has different lengths on BASE and DATA files (BASE 20 DATA 8).
+NOTE: FORCE is specified, so dropping/truncating will occur.
+NOTE: There were 21 observations read from the data set WORK.TABLE1_CRIT1FL.
+NOTE: 21 observations added.
+NOTE: The data set WORK.BASE has 21 observations and 7 variables.
+NOTE: PROCEDURE APPEND used (Total process time):
+      real time           0.00 秒
+      cpu time            0.00 秒
+      
+
+
+NOTE: There were 21 observations read from the data set WORK.BASE.
+NOTE: The data set WORK.TABLE1_FREQ has 21 observations and 7 variables.
+NOTE: DATA 陳述式 used (Total process time):
+      real time           0.00 秒
+      cpu time            0.01 秒
+      
+
+
+NOTE: There were 21 observations read from the data set WORK.TABLE1_FREQ.
+NOTE: The data set WORK.TABLE1_FREQ has 21 observations and 7 variables.
+NOTE: PROCEDURE SORT used (Total process time):
+      real time           0.00 秒
+      cpu time            0.00 秒
+      
+
+3763  
+3764  /*排版*/
+3765  proc sql;
+3766  create table table1_1 as
+3767  select a.*, coalesce(b.sum, c.sum) as sum
+3768  from table1_freq as a left join
+3769  (select AVISITN, class, put(sum(input(strip(number), 2.)), best.) as sum from table1_freq where
+3769!  class_type is not null group by AVISITN, class having class^="All") as b
+3770  on a.AVISITN=b.AVISITN and a.class=b.class left join
+3771  (select AVISITN, class, class_type, number as sum from table1_freq where class="All" and
+3771! class_type="All") as c
+3772  on a.AVISITN=c.AVISITN and a.class="All";
+NOTE: Table WORK.TABLE1_1 created, with 21 rows and 8 columns.
+
+3773  quit;
+NOTE: PROCEDURE SQL used (Total process time):
+      real time           0.01 秒
+      cpu time            0.00 秒
+      
+
+3774  
+3775  data table1_formatted;
+3776  set table1_1;
+3777  length label $50 val $40;
+3778  if  AVISITN = 0  then do; ord = 1; label = "Baseline"; val = cat("0 / ", strip(number)); output
+3778! ; end;
+3779  else if AVISITN = 3 and class_type="Y"  then do; ord = 2; label = "Month 3"; val =
+3779! cat(strip(number), " / ", strip(sum), " (", strip(pct), ")"); output; end;
+3780  else if AVISITN = 6 and class_type="Y"  then do; ord = 3; label = "Month 6"; val =
+3780! cat(strip(number), " / ", strip(sum), " (", strip(pct), ")"); output; end;
+3781  if missing(ord) then delete;
+3782  drop number pct class_type sum pvalue;
+3783  run;
+
+NOTE: There were 21 observations read from the data set WORK.TABLE1_1.
+NOTE: The data set WORK.TABLE1_FORMATTED has 9 observations and 6 variables.
+NOTE: DATA 陳述式 used (Total process time):
+      real time           0.00 秒
+      cpu time            0.00 秒
+      
+
+3784  
+3785  proc sort data=table1_formatted out=table1_formatted_1;
+3786  by ord label class;run;
+
+NOTE: There were 9 observations read from the data set WORK.TABLE1_FORMATTED.
+NOTE: The data set WORK.TABLE1_FORMATTED_1 has 9 observations and 6 variables.
+NOTE: PROCEDURE SORT used (Total process time):
+      real time           0.00 秒
+      cpu time            0.01 秒
+      
+
+3787  
+3788  proc transpose data=table1_formatted_1 out=table1_transposed (drop=_NAME_) prefix=trt_;
+3789      by ord label;
+3790      id class;
+3791      var val;
+3792  run;
+
+NOTE: There were 9 observations read from the data set WORK.TABLE1_FORMATTED_1.
+NOTE: The data set WORK.TABLE1_TRANSPOSED has 3 observations and 5 variables.
+NOTE: PROCEDURE TRANSPOSE used (Total process time):
+      real time           0.00 秒
+      cpu time            0.00 秒
+      
+
+3793  
+3794  proc sql;
+3795  create table table1_p as
+3796  select a.*, b.pvalue
+3797  from table1_transposed as a left join (select AVISITN, pvalue, case when AVISITN=3 then 2 when
+3797! AVISITN=6 then 3 end as ord from table1_1 where pvalue is not null) as b
+3798  on a.ord=b.ord;
+NOTE: A CASE expression has no ELSE clause. Cases not accounted for by the WHEN clauses will result 
+      in a missing value for the CASE expression.
+NOTE: Table WORK.TABLE1_P created, with 3 rows and 6 columns.
+
+3799  quit;
+NOTE: PROCEDURE SQL used (Total process time):
+      real time           0.01 秒
+      cpu time            0.03 秒
+      
+
+3800  
+3801  data tlf.table14_2_1;
+3802  set work.table1_p;run;
+
+NOTE: There were 3 observations read from the data set WORK.TABLE1_P.
+NOTE: The data set TLF.TABLE14_2_1 has 3 observations and 6 variables.
+NOTE: DATA 陳述式 used (Total process time):
+      real time           0.00 秒
+      cpu time            0.00 秒
+      
+
+3803  
+3804  /*匯出到word*/
+3805  TITLE;
+3806  FOOTNOTE;
+3807  
+3808  options nodate nonumber missing=' ' orientation=portrait;
+3809  ods escapechar='^';
+3810  ods rtf file="C:\Users\楊淳茹\OneDrive\桌面\Resume\Linkedin 專案\CDISC\TLF\Table_14.2.1.rtf"
+3810! style=Journal;
+NOTE: Writing RTF Body file: C:\Users\楊淳茹\OneDrive\桌面\Resume\Linkedin 
+      專案\CDISC\TLF\Table_14.2.1.rtf
+3811  
+3812  ods text='^S={font_face="Times New Roman" font_size=11pt fontweight=bold}Table 14.2.1.
+3812! Responder Analysis by Visit.';
+3813  ods text=' ';
+3814  
+3815  proc report data=tlf.table14_2_1 headskip split='|'
+3816  style(report)={width=100% cellpadding=2pt cellspacing=0pt rules=groups frame=hsides}
+3817  style(header)={font_face="Times New Roman" font_size=9pt fontweight=bold}
+3818  style(column)={font_face="Times New Roman" font_size=8.5pt};
+3819  column ord label trt_all trt_0 trt_1 pvalue;
+3820  define ord  / order noprint;
+3821  define label / "Visit" style(column)={just=left   cellwidth=2.5in};
+3822  define trt_all / "All" style(column)={just=center cellwidth=1.1in};
+3823  define trt_0 / " Placebo" style(column)={just=center cellwidth=1.1in};
+3824  define trt_1 / "Analgezia HCL 30 mg" style(column)={just=center cellwidth=1.1in};
+3825  define pvalue_all / "|P-value" style(column)={just=center cellwidth=0.9in};
+3826  run;
+
+WARNING: pvalue_all is not in the report definition.
+NOTE: There were 3 observations read from the data set TLF.TABLE14_2_1.
+NOTE: PROCEDURE REPORT used (Total process time):
+      real time           0.03 秒
+      cpu time            0.01 秒
+      
+
+3827  
+3828  ods text=' ';
+3829  ods text='^S={font_face="Times New Roman" font_size=8pt}Population: Intent-to-Treat (ITT)
+3829! population (ITTFL = "Y").';
+3830  ods text='^S={font_face="Times New Roman" font_size=8pt}Pearson Chi-squared test across
+3830! treatment groups.';
+3831  
+3832  /*關閉 ODS RTF 輸出 */
+3833  ods rtf close;
+3834  
+3835  ;
+3836  proc printto log=unclear;
+3837  run;
+
